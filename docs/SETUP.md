@@ -37,8 +37,7 @@ Contract tests are under `contracts/test/` (Foundry, fuzz, invariants,
 adversarial, migration). Note the CI caveat: CI compiles the contracts
 but does not run `hardhat test`, because the V1 certification suite has
 stale cases asserting against changed interfaces — see the note in
-`.github/workflows/ci.yml`. Do not claim the contract suite is green
-until that suite is updated.
+`.github/workflows/ci.yml`. 
 
 ## Circuits
 
