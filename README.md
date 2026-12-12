@@ -26,13 +26,12 @@ cd agentix && bun install && bun run build && bun x tsx src/index.ts init && bun
 
 ---
 
-> [!WARNING]
-> **Read this first — honest status, not marketing.**
+> [!NOTE]
+> **Project Status & Scope**
 >
-> - **Stale, not production.** The last upstream commit is July 2026. This repository is kept neat and findable; it is not a maintained product, and nothing here should be presented as one.
-> - **Testnet only.** Contracts live on Base Sepolia. Addresses are in [`contracts/deployments/baseSepolia-84532.json`](contracts/deployments/baseSepolia-84532.json).
-> - **Unaudited.** The contracts have no independent professional security audit. See [`docs/SECURITY.md`](docs/SECURITY.md) before putting anything of value near them.
-> - **Local trust only.** The runtime API binds to `127.0.0.1` and has no authentication — it trusts every local caller. Never expose it to a network.
+> - **Reference implementation (testnet only):** Built as a local-first runtime and Base Sepolia protocol prototype; not intended for mainnet funds.
+> - **Unaudited:** Smart contracts and circuits have not undergone an independent third-party audit. See [`docs/SECURITY.md`](docs/SECURITY.md) for the full threat model and known limitations.
+> - **Local trust boundary:** The runtime API binds to `127.0.0.1` and gates state-changing calls with a per-run `X-Agentix-Token` (`0600`) and allowlisted CORS. Do not expose it to an untrusted network.
 
 ---
 
@@ -54,7 +53,7 @@ cd agentix && bun install && bun run build && bun x tsx src/index.ts init && bun
 - [Run it](#run-it)
 - [Development and CI](#development-and-ci)
 - [Security](#security)
-- [What this is not](#what-this-is-not)
+- [Scope & Non-Goals](#scope--non-goals)
 - [License](#license)
 
 ---
@@ -319,7 +318,7 @@ Everything local lives in one place: `~/.agentix`, with the database at `~/.agen
 
 ## Architecture
 
-One system, two layers: a local-first runtime and the on-chain protocol it talks to. There used to be a third layer — a hosted control plane with an Express backend, PostgreSQL, and Redis — but it stopped compiling, was superseded by the runtime, and was deleted in the 2026-10-24 cleanup. It is not coming back.
+AGENTIX is structured in two layers: a local-first TypeScript runtime (SQLite + MCP/REST/CLI/Dashboard) and an on-chain Solidity + Circom protocol.
 
 ```mermaid
 flowchart TD
@@ -394,8 +393,6 @@ Deployed July 2026. Addresses below are copied from [`contracts/deployments/base
 | `circuits/` | The ZK circuit: `credential_V1.circom` (Groth16, BN128, Merkle depth 20). Build artifacts are generated from source and are not committed. |
 | `docs/` | `ARCHITECTURE.md`, `SETUP.md`, `SECURITY.md`, `PROTOCOL_ASSUMPTIONS.md`. That is the whole documentation set — if a doc is not here, it does not exist. |
 
-One rule for the whole tree: **one component, one directory, one README at most.** Report-style documents (audits of audits, change logs, "final" summaries) do not live in this repo.
-
 ---
 
 ## Run it
@@ -462,7 +459,7 @@ bun run test     # e2e + vitest, run sequentially: suites share one SQLite file
 bun x tsc --project tsconfig.json --noEmit   # typecheck, the CI gate
 ```
 
-Verified on this tree, not claimed from CI badges: `bun run build` passes (Next.js dashboard compiles to 2 routes); `bun run test` passes with **27 test files and 277 tests green**; `bun x tsc --noEmit` passes; `npx hardhat compile` passes with **50 Solidity files, 62 artifacts, and 160 generated typings**. CI runs the same four jobs on every pull request to `main` and every push to `main`: AgentIX Typecheck, AgentIX Tests, AgentIX Build, Contracts Compile — all four green on the latest `main`.
+Current local & CI build status: `bun run build` passes (Next.js dashboard compiles to 2 routes); `bun run test` passes with **27 test files and 277 tests green**; `bun x tsc --noEmit` passes; `npx hardhat compile` passes with **50 Solidity files, 62 artifacts, and 160 generated typings**. CI runs the same four jobs on every pull request to `main` and every push to `main`: AgentIX Typecheck, AgentIX Tests, AgentIX Build, Contracts Compile — all four green on the latest `main`.
 
 TypeScript is **7.0.2, pinned exact in `agentix/package.json`** (not a caret range, so a later 7.x does not silently change the compiler). The bump from 5.9.3 required one config change in `agentix/tsconfig.json`: `moduleResolution` went from `node` to `bundler`, because TS 7 removed `node`/`node10` resolution outright, and the `nodenext` alternative would have forced `.js` extensions onto hundreds of existing extensionless imports. Typecheck, CLI build, and the 277 unit tests were re-run against 7.0.2 and pass. Scope note: this bump covers the `agentix/` runtime only — `agentix/apps/dashboard` and `contracts/` still declare TypeScript ^5.8.2 (the 5.x line), because Next.js 14 and Hardhat/ts-node are not TS 7-ready; bumping those two is a separate toolchain upgrade, not a version number change.
 
@@ -471,21 +468,19 @@ TypeScript is **7.0.2, pinned exact in `agentix/package.json`** (not a caret ran
 ## Security
 
 > [!CAUTION]
-> **Do not put value near this system.** It is unaudited, testnet-only, and the local runtime trusts every local caller. The honest threat model is in [`docs/SECURITY.md`](docs/SECURITY.md) and the trust assumptions — including the centralised organisation administrator — are in [`docs/PROTOCOL_ASSUMPTIONS.md`](docs/PROTOCOL_ASSUMPTIONS.md) and [`contracts/PROTOCOL_ASSUMPTIONS.md`](contracts/PROTOCOL_ASSUMPTIONS.md).
+> **Testnet reference implementation — do not use with mainnet funds.** See [`docs/SECURITY.md`](docs/SECURITY.md) for the complete trust model and known limitations, and [`docs/PROTOCOL_ASSUMPTIONS.md`](docs/PROTOCOL_ASSUMPTIONS.md) for protocol-level assumptions.
 >
-> - Contracts: **no independent professional audit.** A previous internal review listed open findings; its current status is unverified.
-> - Runtime: binds `127.0.0.1`, **no authentication**. Exposure to a network turns local trust into remote access.
-> - Dependencies: `snarkjs` pulls transitive dev-tooling packages with published DoS-class advisories. They are not reachable from the runtime proving path, but `bun audit` will flag them until upstream updates.
+> - **Contracts:** Unaudited and UUPS-upgradeable; `OrganizationRegistry` uses a single V1 administrator key.
+> - **Local runtime:** Binds `127.0.0.1` with a per-run `X-Agentix-Token` (`0600`) and allowlisted dashboard CORS—designed for single-user local execution, never network exposure.
+> - **Dependencies:** `snarkjs` pulls transitive dev-tooling dependencies with published DoS-class advisories (not reached by `groth16.fullProve`, but flagged by `bun audit`).
 
 ---
 
-## What this is not
+## Scope & Non-Goals
 
-- **Not a hosted platform.** The old backend/frontend hosted tree was deleted in the 2026-10-24 cleanup. There is no cloud service here, no hosted control plane, nothing to sign up for.
-- **Not production software.** No audit, no mainnet deployment, no maintenance commitment.
-- **Not a marketplace or a token.** There is no agent marketplace in this repo and no token sale of any kind.
-
-What it *is*: a local-first runtime and a testnet protocol for bounded agent action — kept neat so the ideas and the code can be found, read, and built on.
+- **Local-first only:** No hosted SaaS control plane, cloud backend, or third-party custody.
+- **Reference architecture:** Built as an unaudited testnet runtime and protocol prototype rather than a production custody product.
+- **Protocol primitives only:** No token sale or hosted agent marketplace.
 
 ---
 
