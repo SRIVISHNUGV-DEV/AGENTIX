@@ -95,7 +95,7 @@ Intents that go through the compiler gateway (`agentix/src/compiler-gateway.ts`,
 11. **Execute on-chain.** The action is encoded into address-validated, ABI-encoded calldata — the encoder resolves the target through a proxy guard and asserts the target is actually deployed on this chain before anything is signed — then sent with the runtime signer, and the receipt's transaction hash is captured. Before sending, the gateway re-checks the normalised action against the owner-only and authority lists, so a plan built under one spelling cannot execute under another.
 12. **Complete or fail the plan**, log the outcome, and emit a `WalletExecuted` event on the event bus.
 
-That is the gated path — it is not the only path to the chain. The CLI's `agent` quick helpers and the `tools/*` commands (tree, delegation, capability, proof, backup, contracts, rpc, protocol, fund) sign directly with the runtime signer and bypass the gateway; they are a local-operator surface, not an agent surface, and must not be described as gateway-gated. The MCP bundler tools and the REST bundler relay pass through the same risk/policy gate as the gateway (`assessBundlerOp`), but they are relay paths, not gateway paths.
+That is the gated path — it is not the only path to the chain. The CLI's `agent` quick helpers and the `tools/*` commands (tree, delegation, capability, proof, backup, contracts, rpc, protocol, fund) sign directly with the runtime signer and bypass the gateway; they are a local-operator surface, not an agent surface. The MCP bundler tools and the REST bundler relay pass through the same risk/policy gate as the gateway (`assessBundlerOp`), but they are relay paths, not gateway paths.
 
 ```mermaid
 flowchart TD
@@ -200,7 +200,7 @@ sequenceDiagram
 
 ### Credentials and the ZK circuit
 
-Credentials are issued through organisations, not self-asserted. The organisation owner adds issuers (`CredentialRegistry.addIssuer`); issuers publish two Merkle roots — the **active root** for valid credentials and the **revoked secret root** for revoked ones. Root changes are two-step since the timelock fix: `proposeActiveRoot` / `proposeRevokedSecretRoot` propose, and the root changes only after the 2-day timelock AND the matching `accept*` call (`acceptActiveRoot` / `acceptRevokedSecretRoot`). A propose must never be described as a root update. The session manager is the only other contract authorised to touch the registry, and only to mark nullifiers used. No credential root can be set by an individual without issuer authorisation.
+Credentials are issued through organisations, not self-asserted. The organisation owner adds issuers (`CredentialRegistry.addIssuer`); issuers publish two Merkle roots — the **active root** for valid credentials and the **revoked secret root** for revoked ones. Root changes are two-step since the timelock fix: `proposeActiveRoot` / `proposeRevokedSecretRoot` propose, and the root changes only after the 2-day timelock AND the matching `accept*` call (`acceptActiveRoot` / `acceptRevokedSecretRoot`). The session manager is the only other contract authorised to touch the registry, and only to mark nullifiers used. No credential root can be set by an individual without issuer authorisation.
 
 The circuit (`circuits/credential_V1.circom`, Circom 2.1.0, Groth16 over BN128, Merkle depth 20) proves five things at once, without revealing the credential:
 
@@ -391,7 +391,7 @@ Deployed July 2026. Addresses below are copied from [`contracts/deployments/base
 | `agentix/` | **The project.** The runtime: `src/` (core, MCP server, runtime, tools, SDK, blockchain, compiler gateway), `packages/` (shared, core, services, compiler, scheduler, merkle-tree, agent-manifest), `apps/dashboard/` (local dashboard), `tests/`, `bin/` (CLI entry points). Its own README is [`agentix/README.md`](agentix/README.md). |
 | `contracts/` | The protocol contracts (Solidity): credential registry, session manager, capability registry, delegation manager, organisation registry, agent wallet + factory, Groth16 verifier. Tests under `contracts/test/`, deployment scripts under `contracts/scripts/`. |
 | `circuits/` | The ZK circuit: `credential_V1.circom` (Groth16, BN128, Merkle depth 20). Build artifacts are generated from source and are not committed. |
-| `docs/` | `ARCHITECTURE.md`, `SETUP.md`, `SECURITY.md`, `PROTOCOL_ASSUMPTIONS.md`. That is the whole documentation set — if a doc is not here, it does not exist. |
+| `docs/` | `ARCHITECTURE.md`, `SETUP.md`, `SECURITY.md`, `PROTOCOL_ASSUMPTIONS.md`. |
 
 ---
 
